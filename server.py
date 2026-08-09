@@ -1,0 +1,50 @@
+import hashlib
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+FLAGS = {"recommendations": {"enabled": True, "rollout": 35}, "new-checkout": {"enabled": False, "rollout": 0}}
+
+
+def evaluate(key, user_id):
+    flag = FLAGS.get(key)
+    if not flag:
+        return None
+    bucket = int(hashlib.sha256(f"{key}:{user_id}".encode()).hexdigest()[:8], 16) % 100
+    return {"key": key, "enabled": bool(flag["enabled"] and bucket < flag["rollout"]), "bucket": bucket, "rollout": flag["rollout"]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/health":
+            return self.send_json(200, {"status": "ok"})
+        parts = parsed.path.strip("/").split("/")
+        if len(parts) == 2 and parts[0] == "flags":
+            user_id = parse_qs(parsed.query).get("user_id", [""])[0]
+            result = evaluate(parts[1], user_id)
+            return self.send_json(200, result) if result else self.send_json(404, {"error": "flag not found"})
+        self.send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        key = self.path.removeprefix("/flags/")
+        if not key or "/" in key:
+            return self.send_json(404, {"error": "not found"})
+        size = int(self.headers.get("Content-Length", 0))
+        payload = json.loads(self.rfile.read(size) or "{}")
+        if not isinstance(payload.get("enabled"), bool) or not isinstance(payload.get("rollout"), int) or not 0 <= payload["rollout"] <= 100:
+            return self.send_json(400, {"error": "enabled (bool) and rollout (0-100) required"})
+        FLAGS[key] = payload
+        self.send_json(200, {"key": key, **payload})
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", 8080), Handler).serve_forever()
