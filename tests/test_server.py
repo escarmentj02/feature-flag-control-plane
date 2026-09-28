@@ -8,3 +8,7 @@ class FlagTests(unittest.TestCase):
 
     def test_disabled_flag_never_evaluates_true(self):
         self.assertFalse(evaluate("new-checkout", "ada")["enabled"])
+
+    def test_evaluation_requires_a_user_identifier(self):
+        with self.assertRaisesRegex(ValueError, "user_id is required"):
+            evaluate("recommendations", "")

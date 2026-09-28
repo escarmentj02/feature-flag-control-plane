@@ -10,6 +10,8 @@ def evaluate(key, user_id):
     flag = FLAGS.get(key)
     if not flag:
         return None
+    if not user_id:
+        raise ValueError("user_id is required")
     bucket = int(hashlib.sha256(f"{key}:{user_id}".encode()).hexdigest()[:8], 16) % 100
     return {"key": key, "enabled": bool(flag["enabled"] and bucket < flag["rollout"]), "bucket": bucket, "rollout": flag["rollout"]}
 
@@ -30,7 +32,10 @@ class Handler(BaseHTTPRequestHandler):
         parts = parsed.path.strip("/").split("/")
         if len(parts) == 2 and parts[0] == "flags":
             user_id = parse_qs(parsed.query).get("user_id", [""])[0]
-            result = evaluate(parts[1], user_id)
+            try:
+                result = evaluate(parts[1], user_id)
+            except ValueError as error:
+                return self.send_json(400, {"error": str(error)})
             return self.send_json(200, result) if result else self.send_json(404, {"error": "flag not found"})
         self.send_json(404, {"error": "not found"})
 
