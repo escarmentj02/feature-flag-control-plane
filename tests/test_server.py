@@ -1,5 +1,5 @@
 import unittest
-from server import evaluate
+from server import evaluate, validate_flag
 
 
 class FlagTests(unittest.TestCase):
@@ -12,3 +12,9 @@ class FlagTests(unittest.TestCase):
     def test_evaluation_requires_a_user_identifier(self):
         with self.assertRaisesRegex(ValueError, "user_id is required"):
             evaluate("recommendations", "")
+
+    def test_flag_updates_discard_unknown_fields(self):
+        self.assertEqual(
+            validate_flag({"enabled": True, "rollout": 50, "owner": "experiments"}),
+            {"enabled": True, "rollout": 50},
+        )

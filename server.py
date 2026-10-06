@@ -6,6 +6,12 @@ from urllib.parse import parse_qs, urlparse
 FLAGS = {"recommendations": {"enabled": True, "rollout": 35}, "new-checkout": {"enabled": False, "rollout": 0}}
 
 
+def validate_flag(payload):
+    if not isinstance(payload.get("enabled"), bool) or not isinstance(payload.get("rollout"), int) or not 0 <= payload["rollout"] <= 100:
+        raise ValueError("enabled (bool) and rollout (0-100) required")
+    return {"enabled": payload["enabled"], "rollout": payload["rollout"]}
+
+
 def evaluate(key, user_id):
     flag = FLAGS.get(key)
     if not flag:
@@ -44,9 +50,10 @@ class Handler(BaseHTTPRequestHandler):
         if not key or "/" in key:
             return self.send_json(404, {"error": "not found"})
         size = int(self.headers.get("Content-Length", 0))
-        payload = json.loads(self.rfile.read(size) or "{}")
-        if not isinstance(payload.get("enabled"), bool) or not isinstance(payload.get("rollout"), int) or not 0 <= payload["rollout"] <= 100:
-            return self.send_json(400, {"error": "enabled (bool) and rollout (0-100) required"})
+        try:
+            payload = validate_flag(json.loads(self.rfile.read(size) or "{}"))
+        except (json.JSONDecodeError, ValueError) as error:
+            return self.send_json(400, {"error": str(error)})
         FLAGS[key] = payload
         self.send_json(200, {"key": key, **payload})
 
