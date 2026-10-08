@@ -16,7 +16,7 @@ def evaluate(key, user_id):
     flag = FLAGS.get(key)
     if not flag:
         return None
-    if not user_id:
+    if not isinstance(user_id, str) or not user_id.strip():
         raise ValueError("user_id is required")
     bucket = int(hashlib.sha256(f"{key}:{user_id}".encode()).hexdigest()[:8], 16) % 100
     return {"key": key, "enabled": bool(flag["enabled"] and bucket < flag["rollout"]), "bucket": bucket, "rollout": flag["rollout"]}
