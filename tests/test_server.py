@@ -17,6 +17,9 @@ class FlagTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "user_id is required"):
             evaluate("recommendations", "   ")
 
+    def test_evaluation_normalizes_user_identifier_whitespace(self):
+        self.assertEqual(evaluate("recommendations", "ada"), evaluate("recommendations", " ada "))
+
     def test_flag_updates_discard_unknown_fields(self):
         self.assertEqual(
             validate_flag({"enabled": True, "rollout": 50, "owner": "experiments"}),
