@@ -51,9 +51,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
-        key = self.path.removeprefix("/flags/")
-        if not key or "/" in key:
+        parts = urlparse(self.path).path.strip("/").split("/")
+        if len(parts) != 2 or parts[0] != "flags" or not parts[1]:
             return self.send_json(404, {"error": "not found"})
+        key = parts[1]
         size = int(self.headers.get("Content-Length", 0))
         try:
             payload = validate_flag(json.loads(self.rfile.read(size) or "{}"))
