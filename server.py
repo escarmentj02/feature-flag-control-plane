@@ -7,7 +7,11 @@ FLAGS = {"recommendations": {"enabled": True, "rollout": 35}, "new-checkout": {"
 
 
 def validate_flag(payload):
-    if not isinstance(payload.get("enabled"), bool) or not isinstance(payload.get("rollout"), int) or not 0 <= payload["rollout"] <= 100:
+    if not isinstance(payload, dict):
+        raise ValueError("flag update must be a JSON object")
+    enabled = payload.get("enabled")
+    rollout = payload.get("rollout")
+    if not isinstance(enabled, bool) or type(rollout) is not int or not 0 <= rollout <= 100:
         raise ValueError("enabled (bool) and rollout (0-100) required")
     return {"enabled": payload["enabled"], "rollout": payload["rollout"]}
 
