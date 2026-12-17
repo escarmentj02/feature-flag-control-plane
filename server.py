@@ -55,8 +55,10 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) != 2 or parts[0] != "flags" or not parts[1]:
             return self.send_json(404, {"error": "not found"})
         key = parts[1]
-        size = int(self.headers.get("Content-Length", 0))
         try:
+            size = int(self.headers.get("Content-Length", 0))
+            if size < 0:
+                raise ValueError("Content-Length must be nonnegative")
             payload = validate_flag(json.loads(self.rfile.read(size) or "{}"))
         except (json.JSONDecodeError, ValueError) as error:
             return self.send_json(400, {"error": str(error)})
